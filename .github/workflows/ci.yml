@@ -18,9 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Version lue dans .nvmrc : jsdom (environnement des tests) exige
+      # Node >= 22.22 et plante au chargement sous Node 20, avant même le
+      # premier test. Une seule source pour la CI et les postes de dev.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
 
