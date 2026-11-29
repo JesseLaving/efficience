@@ -4,6 +4,8 @@
    approved the product). Degrades to an empty, honestly-labeled list rather
    than a hard error when the scope isn't on the token, since a member with
    no admin'd pages is a normal, expected case too. */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -19,6 +21,9 @@ function getParam(req, name) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const token = getParam(req, 'token');
   if (!token) return json(res, 400, { error: 'Paramètre "token" requis.' });
 

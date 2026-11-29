@@ -3,6 +3,8 @@
    hash (fragments are not sent to servers). The token lives in the user's
    browser only — there is no shared server-side store, so no other visitor
    can read this account. */
+import { readOAuthState } from '../origin.js';
+
 function getParam(req, name) {
   if (req.query && req.query[name] != null) return req.query[name];
   try { return new URL(req.url, 'http://x').searchParams.get(name); } catch { return null; }
@@ -17,8 +19,8 @@ function bounce(res, ret, params) {
 
 export default async function handler(req, res) {
   const redirect = `https://${req.headers.host}/api/meta/callback`;
-  let ret = `https://${req.headers.host}/`;
-  try { const s = JSON.parse(Buffer.from(getParam(req, 'state') || '', 'base64url').toString()); if (s.ret) ret = s.ret; } catch { /* ignore */ }
+  // URL de retour validée : c'est vers elle que part le jeton (voir safeReturn).
+  const { ret } = readOAuthState(req, getParam(req, 'state'));
 
   const error = getParam(req, 'error_description') || getParam(req, 'error');
   const code = getParam(req, 'code');

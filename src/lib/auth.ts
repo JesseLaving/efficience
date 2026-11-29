@@ -81,11 +81,22 @@ export async function getSpaceData(spaceId: number): Promise<Record<string, unkn
   return r.json();
 }
 
+/** Échec d'un appel serveur, avec son code HTTP : l'appelant doit pouvoir
+ *  distinguer une session expirée (401) d'une panne passagère. */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export async function saveSpaceData(spaceId: number, data: Record<string, unknown>): Promise<void> {
   const r = await fetch(`/api/spaces/data?spaceId=${spaceId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ data }),
   });
-  if (!r.ok) throw new Error('Failed to save space data');
+  if (!r.ok) throw new ApiError('Failed to save space data', r.status);
 }

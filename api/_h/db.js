@@ -250,9 +250,16 @@ export function makeUnsubToken(spaceId, email) {
   return sign(`${spaceId}:${(email || '').toLowerCase()}`);
 }
 export function verifyUnsubToken(spaceId, email, token) {
-  if (!token) return false;
-  const expected = makeUnsubToken(spaceId, email);
-  return token.length === expected.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+  if (!token || typeof token !== 'string') return false;
+  try {
+    // Comparaison sur les OCTETS : timingSafeEqual lève si les tampons n'ont
+    // pas la même taille, ce qu'une chaîne de même longueur mais contenant des
+    // caractères multi-octets suffisait à provoquer (erreur 500 sur un lien public).
+    const a = Buffer.from(token), b = Buffer.from(makeUnsubToken(spaceId, email));
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
 
 /* Run schema creation without the ensureSchema guard re-entry (used by query). */
@@ -261,17 +268,37 @@ export async function queryRaw(text, params) {
 }
 
 // ---- session signing ----
+
+/** Durée de vie d'une session, en secondes (30 jours). */
+export const SESSION_TTL_S = 30 * 24 * 60 * 60;
+
+/* Secret de signature des sessions et des liens de désinscription.
+
+   Le repli codé en dur ne sert qu'en développement local. En production, son
+   usage signifierait que n'importe qui peut fabriquer la session de n'importe
+   quel compte — le secret est dans le dépôt. On préfère donc échouer
+   franchement : sans secret configuré, personne ne se connecte. */
 function secret() {
-  return process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.CRON_SECRET || 'efficience-dev-secret';
+  const s = process.env.GOOGLE_OAUTH_CLIENT_SECRET || process.env.CRON_SECRET;
+  if (s) return s;
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+    throw new Error('Secret de session non configuré (GOOGLE_OAUTH_CLIENT_SECRET).');
+  }
+  return 'efficience-dev-secret';
 }
 function sign(payloadB64) {
   return crypto.createHmac('sha256', secret()).update(payloadB64).digest('hex');
 }
-export function makeSession(obj) {
-  const payload = Buffer.from(JSON.stringify(obj)).toString('base64url');
+
+/* L'échéance fait partie du contenu SIGNÉ. Le Max-Age du cookie ne protège
+   que le navigateur honnête : un jeton copié (poste partagé, sauvegarde,
+   journal) restait sinon valable indéfiniment. */
+export function makeSession(obj, nowMs = Date.now()) {
+  const body = { ...obj, exp: Math.floor(nowMs / 1000) + SESSION_TTL_S };
+  const payload = Buffer.from(JSON.stringify(body)).toString('base64url');
   return `${payload}.${sign(payload)}`;
 }
-export function readSession(cookieHeader) {
+export function readSession(cookieHeader, nowMs = Date.now()) {
   if (!cookieHeader) return null;
   const c = cookieHeader.split(';').map(s => s.trim()).find(s => s.startsWith('session='));
   if (!c) return null;
@@ -280,7 +307,15 @@ export function readSession(cookieHeader) {
   if (dot < 0) return null;
   const payload = token.slice(0, dot);
   const sig = token.slice(dot + 1);
-  const expected = sign(payload);
-  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  try { return JSON.parse(Buffer.from(payload, 'base64url').toString()); } catch { return null; }
+  let expected;
+  try { expected = sign(payload); } catch { return null; } // pas de secret → personne n'est authentifié
+  const a = Buffer.from(sig), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  let session;
+  try { session = JSON.parse(Buffer.from(payload, 'base64url').toString()); } catch { return null; }
+  if (!session || typeof session !== 'object') return null;
+  // Sans échéance (jeton émis avant ce contrôle) ou échéance passée : la
+  // session n'est plus valable, l'utilisateur se reconnecte en un clic.
+  if (typeof session.exp !== 'number' || session.exp * 1000 <= nowMs) return null;
+  return session;
 }

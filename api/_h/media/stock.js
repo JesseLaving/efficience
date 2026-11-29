@@ -3,6 +3,8 @@
    directement utilisables pour publier sur Instagram/Facebook/Google.
    Clé côté serveur uniquement (PEXELS_API_KEY). Aucune donnée inventée :
    si la clé manque, on le dit clairement. */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -21,6 +23,9 @@ function getParam(req, name) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
 
   // Proxy d'image (CORS *) — permet de compositer une photo Pexels sur un canvas
   // sans « tainter » le canvas. Restreint aux images Pexels pour éviter l'open-proxy.

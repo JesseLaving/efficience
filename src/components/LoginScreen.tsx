@@ -2,8 +2,29 @@ import { useEffect, useState } from 'react';
 import { loginWithGoogle } from '../lib/auth';
 import './LoginScreen.css';
 
+/* Motif d'échec renvoyé par le callback Google dans le fragment de l'URL
+   (#auth_error=…). Il n'était lu nulle part : une connexion refusée ramenait
+   sur cet écran sans un mot, et l'utilisateur recliquait indéfiniment. */
+function readAuthError(): string | null {
+  try {
+    const raw = new URLSearchParams(window.location.hash.slice(1)).get('auth_error');
+    if (!raw) return null;
+    if (raw === 'access_denied') return 'Connexion annulée. Vous pouvez réessayer quand vous voulez.';
+    return `La connexion n’a pas abouti (${raw.slice(0, 120)}). Réessayez ; si le problème persiste, contactez-nous.`;
+  } catch {
+    return null;
+  }
+}
+
 export function LoginScreen() {
   const [mounted, setMounted] = useState(false);
+  const [authError] = useState(readAuthError);
+
+  // Le motif est affiché : on nettoie l'URL pour qu'un rechargement ne le
+  // ressorte pas, et qu'il ne reste pas dans l'historique.
+  useEffect(() => {
+    if (authError) history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, [authError]);
 
   useEffect(() => {
     setMounted(true);
@@ -25,6 +46,10 @@ export function LoginScreen() {
           <p className="login-description">
             Connectez-vous pour créer votre espace personnalisé
           </p>
+
+          {authError && (
+            <p className="login-error" role="alert">{authError}</p>
+          )}
 
           <button className="login-button google" onClick={loginWithGoogle}>
             <svg className="google-icon" viewBox="0 0 24 24" width="20" height="20">
@@ -52,9 +77,9 @@ export function LoginScreen() {
             Données sécurisées • Sans publicités • Gratuit
           </p>
           <p className="login-legal">
-            <a href="https://app.efficienceconsulting.com/confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>
+            <a href={`${import.meta.env.BASE_URL}confidentialite.html`} target="_blank" rel="noopener">Politique de confidentialité</a>
             {' · '}
-            <a href="https://app.efficienceconsulting.com/conditions.html" target="_blank" rel="noopener">Conditions d’utilisation</a>
+            <a href={`${import.meta.env.BASE_URL}conditions.html`} target="_blank" rel="noopener">Conditions d’utilisation</a>
           </p>
         </div>
       </div>

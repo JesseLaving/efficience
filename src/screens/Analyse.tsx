@@ -372,7 +372,7 @@ export function Analyse() {
               className="inp"
               value={site}
               onChange={(e) => setSite(e.target.value)}
-              placeholder="efficiencemarketing.com"
+              placeholder="votresite.fr"
             />
           </div>
           <button className="btn acc" onClick={run} disabled={loading} style={{ height: 38 }}>

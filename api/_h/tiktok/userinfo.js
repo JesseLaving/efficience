@@ -1,6 +1,8 @@
 /* TikTok Display API — read the connected account's public profile + stats.
    Read-only, no data invented: fields map 1:1 to what user.info.basic /
    user.info.stats actually grant. */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -18,6 +20,9 @@ const FIELDS = 'open_id,display_name,avatar_url,username,bio_description,is_veri
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const token = getParam(req, 'token');
   if (!token) return json(res, 400, { error: 'Paramètre "token" requis.' });
   try {

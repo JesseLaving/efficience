@@ -13,6 +13,8 @@ function getParam(req, name) {
   try { return new URL(req.url, 'http://x').searchParams.get(name); } catch { return null; }
 }
 
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 function page(title, message) {
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
 <body style="font-family:Arial,Helvetica,sans-serif;background:#f6f7f2;margin:0;padding:60px 20px;text-align:center;color:#292b25;">
@@ -50,5 +52,5 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') { res.statusCode = 200; res.end(); return; }
-  return html(200, 'Vous êtes désinscrit·e', `L’adresse ${email} ne recevra plus d’e-mails de cette entreprise.`);
+  return html(200, 'Vous êtes désinscrit·e', `L’adresse ${esc(email)} ne recevra plus d’e-mails de cette entreprise.`);
 }

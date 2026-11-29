@@ -4,6 +4,8 @@
    directly from the browser to that URL (see src/lib/google.ts) — never
    through this function, since Vercel's request body limit (a few MB) can't
    hold a video file and the execution timeout can't hold a slow upload. */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -19,6 +21,9 @@ async function readBody(req) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   if (req.method !== 'POST') return json(res, 405, { ok: false, reason: 'POST requis' });
   const body = req.body && typeof req.body === 'object' ? req.body : await readBody(req);
   const { token, title, description, privacyStatus, fileSize, fileType } = body || {};

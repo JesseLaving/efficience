@@ -3,6 +3,8 @@
    free, no key, real INSEE/SIRENE data. Runs on Vercel and via the Vite dev
    middleware. No data is invented: we only normalize what the API returns. */
 
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -161,6 +163,9 @@ function normalize(r) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const q = (getParam(req, 'q') || '').trim();
   if (!q) return json(res, 400, { error: 'Paramètre "q" requis (nom ou SIREN/SIRET).' });
   try {
