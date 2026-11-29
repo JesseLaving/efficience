@@ -312,14 +312,14 @@ export function App({
         <footer className="app-foot">
           <span>© {new Date().getFullYear()} Efficience Marketing</span>
           <a
-            href="https://app.efficienceconsulting.com/confidentialite.html"
+            href={`${import.meta.env.BASE_URL}confidentialite.html`}
             target="_blank"
             rel="noopener"
           >
             Politique de confidentialité
           </a>
           <a
-            href="https://app.efficienceconsulting.com/conditions.html"
+            href={`${import.meta.env.BASE_URL}conditions.html`}
             target="_blank"
             rel="noopener"
           >

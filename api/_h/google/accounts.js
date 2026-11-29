@@ -2,6 +2,8 @@
    Uses the Business Profile APIs, which require Google to approve API access
    for the project; until then these calls return PERMISSION_DENIED and we
    report `available:false` with the reason (no invented data). */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -17,6 +19,9 @@ function getParam(req, name) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const token = getParam(req, 'token');
   if (!token) return json(res, 400, { error: 'Paramètre "token" requis.' });
   const auth = { headers: { Authorization: `Bearer ${token}` } };

@@ -1,7 +1,7 @@
 /* LinkedIn OAuth — step 2: exchange the code for an access token (server-side,
    with the client secret) and bounce back to the app with the token in the URL
    hash. Token lives in the user's browser only — no shared server store. */
-import { originFrom } from '../origin.js';
+import { originFrom, readOAuthState } from '../origin.js';
 
 function getParam(req, name) {
   if (req.query && req.query[name] != null) return req.query[name];
@@ -18,8 +18,8 @@ function bounce(res, ret, params) {
 export default async function handler(req, res) {
   const origin = originFrom(req);
   const redirect = `${origin}/api/linkedin/callback`;
-  let ret = `${origin}/`;
-  try { const s = JSON.parse(Buffer.from(getParam(req, 'state') || '', 'base64url').toString()); if (s.ret) ret = s.ret; } catch { /* ignore */ }
+  // URL de retour validée : c'est vers elle que part le jeton (voir safeReturn).
+  const { ret } = readOAuthState(req, getParam(req, 'state'));
 
   const error = getParam(req, 'error_description') || getParam(req, 'error');
   const code = getParam(req, 'code');

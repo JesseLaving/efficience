@@ -1,6 +1,8 @@
 /* TikTok Display API — list the connected account's existing videos
    (thumbnail, view/like/comment/share counts). Read-only, one page (up to
    20 videos) — enough for a "vos vidéos" preview grid. */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -18,6 +20,9 @@ const FIELDS = 'id,cover_image_url,share_url,video_description,duration,view_cou
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const token = getParam(req, 'token');
   if (!token) return json(res, 400, { ok: false, reason: 'Paramètre "token" requis.' });
   try {

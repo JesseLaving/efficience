@@ -2,6 +2,7 @@
    Vercel Blob et renvoie une URL PUBLIQUE (publiable via API Instagram/Google).
    Dégrade proprement si le store Blob n'est pas configuré. */
 import { put } from '@vercel/blob';
+import { requireSession } from '../requireSession.js';
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -18,6 +19,9 @@ async function readBody(req) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   if (req.method !== 'POST') return json(res, 405, { ok: false, reason: 'POST requis' });
   if (!process.env.BLOB_READ_WRITE_TOKEN) return json(res, 200, { ok: false, reason: 'Hébergement d’images non configuré (Vercel Blob manquant).' });
 

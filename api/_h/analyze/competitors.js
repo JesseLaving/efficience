@@ -6,6 +6,8 @@
    du secteur). Aucune donnée inventée, l'entreprise elle-même est exclue
    par SIREN. */
 
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -49,6 +51,9 @@ async function search(naf, departement, excludeSiren, perPage) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const naf = (getParam(req, 'naf') || '').trim();
   const departement = (getParam(req, 'departement') || '').trim();
   const excludeSiren = (getParam(req, 'excludeSiren') || '').trim() || null;

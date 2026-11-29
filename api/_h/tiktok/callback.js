@@ -3,6 +3,8 @@
    in the URL hash (fragments are not sent to servers). Tokens live in the
    user's browser only — no shared server store. */
 
+import { readOAuthState } from '../origin.js';
+
 function getParam(req, name) {
   if (req.query && req.query[name] != null) return req.query[name];
   try { return new URL(req.url, 'http://x').searchParams.get(name); } catch { return null; }
@@ -17,8 +19,8 @@ function bounce(res, ret, params) {
 
 export default async function handler(req, res) {
   const redirect_uri = `https://${req.headers.host}/api/tiktok/callback`;
-  let ret = `https://${req.headers.host}/`;
-  try { const s = JSON.parse(Buffer.from(getParam(req, 'state') || '', 'base64url').toString()); if (s.ret) ret = s.ret; } catch { /* ignore */ }
+  // URL de retour validée : c'est vers elle que partent les jetons (voir safeReturn).
+  const { ret } = readOAuthState(req, getParam(req, 'state'));
 
   const error = getParam(req, 'error');
   const code = getParam(req, 'code');

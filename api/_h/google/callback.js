@@ -15,7 +15,8 @@
      yt_token/yt_refresh (persistent, like Business Profile).
    - Google Agenda connect (state.kind === 'calendar'): bounce tokens as
      gcal_token/gcal_refresh (persistent, like Business Profile). */
-import { query, makeSession } from '../db.js';
+import { query, makeSession, SESSION_TTL_S } from '../db.js';
+import { readOAuthState } from '../origin.js';
 
 /* L'URI de redirection doit correspondre au domaine réellement visité (l'app
    est accessible sur plusieurs domaines : efficience.vercel.app et
@@ -65,7 +66,7 @@ async function authCallback(res, ret, code, redirect_uri) {
     const user = up.rows[0];
 
     const token = makeSession({ userId: user.id, email: user.email, name: user.name });
-    res.setHeader('Set-Cookie', `session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 60 * 60}`);
+    res.setHeader('Set-Cookie', `session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL_S}`);
     return redirect(res, ret);
   } catch (e) {
     return redirect(res, `${ret}#auth_error=${encodeURIComponent(String(e && e.message || e))}`);
@@ -123,9 +124,9 @@ async function calendarCallback(res, ret, code, redirect_uri) {
 
 export default async function handler(req, res) {
   const redirect_uri = redirectUri(req);
-  let ret = `https://${req.headers.host}/`;
-  let kind = null;
-  try { const s = JSON.parse(Buffer.from(getParam(req, 'state') || '', 'base64url').toString()); if (s.ret) ret = s.ret; if (s.kind) kind = s.kind; } catch { /* ignore */ }
+  // URL de retour validée : jetons, jetons de rafraîchissement et redirection
+  // post-connexion partent tous vers elle (voir safeReturn).
+  const { ret, kind } = readOAuthState(req, getParam(req, 'state'));
 
   const error = getParam(req, 'error');
   const code = getParam(req, 'code');
