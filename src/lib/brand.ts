@@ -1,12 +1,17 @@
 import type { BrandKit } from './api';
 import { getBusiness } from './business';
+import { loadProfile } from './profile';
 
 export type { BrandKit };
 
 const LS = 'eff_brand_v1';
 const URL_LS = 'eff_site_url';
 
-export const getStoredSiteUrl = () => localStorage.getItem(URL_LS) || 'efficiencemarketing.com';
+/* Site de l'espace courant : celui saisi dans le générateur, sinon le domaine
+   déclaré à l'onboarding, sinon rien. Le repli était « efficiencemarketing.com »
+   — le site de l'éditeur : tout nouvel utilisateur le voyait prérempli, et un
+   clic sur « Actualiser » appliquait à ses visuels la charte d'un autre. */
+export const getStoredSiteUrl = () => localStorage.getItem(URL_LS) || loadProfile()?.domain || '';
 export const setStoredSiteUrl = (u: string) => localStorage.setItem(URL_LS, u);
 
 /* Kit de repli : l'identité réelle connue d'Efficience (nom + accent de marque

@@ -1,6 +1,8 @@
 /* Google People API — lecture des contacts de l'utilisateur (contacts.readonly).
    Pagine jusqu'à ~5000 contacts et renvoie une forme simplifiée ; aucune
    donnée n'est inventée si un champ est absent (name/email/phone/address). */
+import { requireSession } from '../requireSession.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -19,6 +21,9 @@ const MAX_PAGES = 20; // ~5000 contacts à 250/page
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const token = getParam(req, 'token');
   if (!token) return json(res, 400, { error: 'Paramètre "token" requis.' });
   const auth = { headers: { Authorization: `Bearer ${token}` } };

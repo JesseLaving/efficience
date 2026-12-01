@@ -2,33 +2,58 @@
    Usage: /api/preview?img=<encoded-url>&title=<optional-title>
    LinkedIn will scrape og:image and create a rich preview. */
 
+/* Échappement HTML complet. La page est PUBLIQUE (LinkedIn doit pouvoir la
+   lire) et servie sur l'origine de l'app, où les jetons des réseaux vivent en
+   localStorage : le moindre paramètre recopié tel quel — un `title` contenant
+   <script>, par exemple — donnait à un lien piégé la main sur ces jetons. */
+export function escapeHtml(v) {
+  return String(v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/* N'accepte qu'une vraie URL http(s) : `javascript:` ou `data:` placés dans un
+   attribut src/content n'ont rien à faire ici. Renvoie null sinon. */
+export function safeImageUrl(raw) {
+  let value = String(raw || '');
+  try { value = decodeURIComponent(value); } catch { /* déjà décodée */ }
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function getParam(req, name) {
+  if (req.query && req.query[name] != null) return req.query[name];
+  try { return new URL(req.url, 'http://x').searchParams.get(name); } catch { return null; }
+}
+
 export default function handler(req, res) {
-  const { img, title = 'Visuel Efficience' } = req.query;
+  const img = getParam(req, 'img');
+  const title = getParam(req, 'title') || 'Visuel Efficience';
 
   if (!img) {
     res.statusCode = 400;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end('<h1>Image URL required</h1><p>Use ?img=<url>&title=<optional></p>');
+    res.end('<h1>Image URL required</h1><p>Use ?img=&lt;url&gt;&amp;title=&lt;optional&gt;</p>');
     return;
   }
 
-  let imageUrl = '';
-  try {
-    imageUrl = decodeURIComponent(String(img));
-  } catch {
-    imageUrl = String(img);
-  }
-
-  // Validate it's a URL (basic check)
-  if (!imageUrl.startsWith('http')) {
+  const imageUrl = safeImageUrl(img);
+  if (!imageUrl) {
     res.statusCode = 400;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end('<h1>Invalid image URL</h1>');
     return;
   }
 
-  const escapedTitle = String(title).replace(/"/g, '&quot;').slice(0, 100);
-  const escapedImg = imageUrl.replace(/"/g, '&quot;');
+  const escapedTitle = escapeHtml(String(title).slice(0, 100));
+  const escapedImg = escapeHtml(imageUrl);
 
   const html = `<!DOCTYPE html>
 <html lang="fr">
@@ -67,6 +92,10 @@ export default function handler(req, res) {
 
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  // Ceinture et bretelles : même si un échappement venait à manquer un jour,
+  // la page n'a le droit d'exécuter aucun script.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.end(html);
 }

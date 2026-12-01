@@ -5,6 +5,9 @@
        — render-aware perf/SEO/accessibility scores (handles JS-rendered sites).
    No invented values: missing data is reported as null. */
 
+import { requireSession } from '../requireSession.js';
+import { publicHttpUrl } from './_net.js';
+
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -20,12 +23,8 @@ function getParam(req, name) {
   if (req.query && req.query[name] != null) return req.query[name];
   try { return new URL(req.url, 'http://x').searchParams.get(name); } catch { return null; }
 }
-function normalizeUrl(u) {
-  u = (u || '').trim();
-  if (!u) return null;
-  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-  try { return new URL(u).toString(); } catch { return null; }
-}
+// Seules les URL http(s) vers un hôte public sont auditées (voir _net.js).
+const normalizeUrl = publicHttpUrl;
 const pick = (re, html) => { const m = re.exec(html); return m && m[1] != null ? m[1].trim().replace(/\s+/g, ' ') : null; };
 const attrContent = (html, key) => {
   const re = new RegExp('<meta[^>]+(?:name|property)=["\']' + key + '["\'][^>]*>', 'i');
@@ -331,8 +330,11 @@ async function pageSpeed(url, key) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { cors(res); res.statusCode = 204; res.end(); return; }
+  // Réservé aux utilisateurs connectés : sans cette garde, la route était
+  // appelable par n'importe qui sur Internet, aux frais du service.
+  if (!requireSession(req, res, json)) return;
   const url = normalizeUrl(getParam(req, 'url'));
-  if (!url) return json(res, 400, { error: 'Paramètre "url" requis (ex. efficiencemarketing.com).' });
+  if (!url) return json(res, 400, { error: 'Adresse de site invalide : indiquez un site public (ex. votresite.fr).' });
   const withPsi = getParam(req, 'psi') !== '0';
   const key = process.env.GOOGLE_PSI_KEY || '';
   try {

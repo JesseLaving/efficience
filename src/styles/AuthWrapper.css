@@ -128,3 +128,41 @@
     flex-basis: auto;
   }
 }
+
+/* Bandeau de session expirée : au-dessus de tout, tant que la reconnexion
+   n'est pas faite — c'est la seule information qui compte à ce moment-là. */
+.session-expired {
+  position: sticky;
+  top: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: #fbf3e4;
+  border-bottom: 1px solid #e6cf9c;
+  color: #5c4a1c;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+/* Accueil de la première connexion : création du premier espace. */
+.first-space {
+  width: min(440px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid var(--line, #dde0d6);
+  border-radius: 14px;
+  background: var(--canvas, #fff);
+  color: var(--tx, #292b25);
+  text-align: left;
+}
+.first-space h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.first-space p { margin: 0 0 4px; font-size: 14px; line-height: 1.55; color: var(--tx-2, #5c6152); }
+.first-space .field-lbl { margin-bottom: -4px; }
+.first-space .btn { justify-content: center; margin-top: 4px; }
+.first-space-error { color: var(--danger, #b3453b) !important; font-size: 13px !important; }

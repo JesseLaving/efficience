@@ -15,12 +15,70 @@ import { YoutubeUploadModal } from '../components/YoutubeUploadModal';
 import { TiktokPostModal } from '../components/TiktokPostModal';
 import { TiktokVideosModal } from '../components/TiktokVideosModal';
 import { useTilt3d } from '../lib/useTilt3d';
+import { useArmedConfirm } from '../hooks/useArmedConfirm';
+import { formatExpiry, tokenExpiry, type ExpiringNet } from '../lib/tokenExpiry';
 
 const META_NETS = ['instagram', 'facebook'];
 /* Réseaux avec une vraie intégration (connexion + publication). Les autres
    (X, Pinterest) n'ont aucune action possible aujourd'hui — inutile de leur
    donner la même carte pleine taille que les intégrations fonctionnelles. */
 const INTEGRATED_IDS = [...META_NETS, 'google', 'linkedin', 'youtube', 'tiktok'];
+
+/* Déconnecter un réseau efface un token OAuth réel sans retour possible — un
+   clic accidentel sur cette icône compacte n'a aucun garde-fou. Second clic
+   dans la même position, plutôt qu'un layout qui saute, pour rester lisible
+   dans la barre d'actions étroite de la carte. */
+/* Échéance du jeton d'accès. Meta et LinkedIn n'ont pas de renouvellement
+   automatique : passé ~60 jours, seule une reconnexion rétablit la
+   publication. L'afficher ici est le seul endroit où l'utilisateur peut agir
+   avant que ses publications programmées ne tombent. */
+function ExpiryNotice({ net, onReconnect }: { net: ExpiringNet; onReconnect: () => void }) {
+  const st = tokenExpiry(net);
+  if (!st) return null;
+  const alert = st.status !== 'ok';
+  const color = st.status === 'expired' ? 'var(--danger)' : st.status === 'soon' ? 'var(--warn)' : 'var(--tx-3)';
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', fontSize: 12, color, borderTop: '1px solid var(--line-2)' }}>
+      <RawIcon svg={alert ? UI.warning : UI.clock} style={{ width: 13, height: 13, display: 'inline-grid', flex: 'none' }} />
+      <span style={{ flex: 1 }}>
+        {st.status === 'expired'
+          ? `Accès expiré ${formatExpiry(st)} — les publications programmées ne partiront pas.`
+          : `Accès à renouveler ${formatExpiry(st)}.`}
+      </span>
+      {alert && (
+        <button type="button" className="btn ghost sm" onClick={onReconnect}>Reconnecter</button>
+      )}
+    </div>
+  );
+}
+
+function DisconnectButton({ onDisconnect }: { onDisconnect: () => void }) {
+  const { armed, confirm, disarm } = useArmedConfirm();
+  const click = () => { if (confirm('disconnect')) onDisconnect(); };
+  if (!armed) {
+    return (
+      <button className="unlink-btn" title="Déconnecter" aria-label="Déconnecter" onClick={click}>
+        <Icon name="unlink" />
+      </button>
+    );
+  }
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <button
+        className="unlink-btn"
+        title="Confirmer la déconnexion"
+        aria-label="Confirmer la déconnexion"
+        style={{ color: 'var(--danger)' }}
+        onClick={click}
+      >
+        <Icon name="check" />
+      </button>
+      <button className="unlink-btn" title="Annuler" aria-label="Annuler" onClick={disarm}>
+        <Icon name="close" />
+      </button>
+    </span>
+  );
+}
 
 function ProfileBlock({ net, loading, acc }: { net: Network; loading: boolean; acc?: MetaAccount }) {
   if (loading) {
@@ -98,7 +156,7 @@ function NetCard({ net, i }: { net: Network; i: number }) {
     );
     foot = <>
       <button className="btn ghost sm grow" onClick={() => setLiModal(true)}>Publier un post</button>
-      <button className="unlink-btn" title="Déconnecter" aria-label="Déconnecter" onClick={() => disconnect('linkedin')}><Icon name="unlink" /></button>
+      <DisconnectButton onDisconnect={() => disconnect('linkedin')} />
     </>;
   } else if (isGoogle && isConn) {
     const g = googleAccounts[0];
@@ -115,7 +173,7 @@ function NetCard({ net, i }: { net: Network; i: number }) {
     );
     foot = <>
       <button className="btn ghost sm grow" onClick={() => show('planning')}>Publier une actualité</button>
-      <button className="unlink-btn" title="Déconnecter" aria-label="Déconnecter" onClick={() => disconnect('google')}><Icon name="unlink" /></button>
+      <DisconnectButton onDisconnect={() => disconnect('google')} />
     </>;
   } else if (isYoutube && isConn) {
     stateLbl = <span className="nc-dot on"><i />Connecté</span>;
@@ -133,7 +191,7 @@ function NetCard({ net, i }: { net: Network; i: number }) {
     );
     foot = <>
       <button className="btn ghost sm grow" onClick={() => setYtModal(true)}>Publier une vidéo</button>
-      <button className="unlink-btn" title="Déconnecter" aria-label="Déconnecter" onClick={() => disconnect('youtube')}><Icon name="unlink" /></button>
+      <DisconnectButton onDisconnect={() => disconnect('youtube')} />
     </>;
   } else if (isTiktok && isConn) {
     stateLbl = <span className="nc-dot on"><i />Connecté</span>;
@@ -152,7 +210,7 @@ function NetCard({ net, i }: { net: Network; i: number }) {
     foot = <>
       <button className="btn ghost sm grow" onClick={() => setTtModal(true)}>Publier une vidéo</button>
       <button className="btn ghost sm" title="Voir mes vidéos" aria-label="Voir mes vidéos" onClick={() => setTtVideos(true)}><Icon name="play" /></button>
-      <button className="unlink-btn" title="Déconnecter" aria-label="Déconnecter" onClick={() => disconnect('tiktok')}><Icon name="unlink" /></button>
+      <DisconnectButton onDisconnect={() => disconnect('tiktok')} />
     </>;
   } else if (ph === 'loading') {
     stateLbl = <span className="nc-dot on"><i />Import…</span>;
@@ -163,7 +221,7 @@ function NetCard({ net, i }: { net: Network; i: number }) {
     body = <ProfileBlock net={net} loading={false} acc={acc} />;
     foot = <>
       <button className="btn ghost sm grow" onClick={() => setMetaModal(true)}>Publier</button>
-      <button className="unlink-btn" title="Déconnecter" aria-label="Déconnecter" onClick={() => disconnect(net.id)}><Icon name="unlink" /></button>
+      <DisconnectButton onDisconnect={() => disconnect(net.id)} />
     </>;
   } else {
     const integrated = INTEGRATED_IDS.includes(net.id);
@@ -196,6 +254,9 @@ function NetCard({ net, i }: { net: Network; i: number }) {
         <div className="nc-state">{stateLbl}</div>
       </div>
       <div className="nc-body">{body}</div>
+      {isConn && (meta || isLinkedin) && (
+        <ExpiryNotice net={meta ? 'meta' : 'linkedin'} onReconnect={() => connect(net.id)} />
+      )}
       <div className="nc-foot">{foot}</div>
       {liModal && <LinkedInPostModal onClose={() => setLiModal(false)} />}
       {metaModal && <MetaPostModal onClose={() => setMetaModal(false)} defaultTargets={net.id === 'instagram' ? ['instagram'] : ['facebook']} />}
